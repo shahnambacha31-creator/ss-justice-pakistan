@@ -1,1 +1,18 @@
-{"sources":[]}
+{
+  "sources": [
+    {
+      "jurisdiction": "PK",
+      "title": "Pakistan Code — Federal legislation index",
+      "official_url": "https://www.pakistancode.gov.pk/english/",
+      "permission_status": "pending_review",
+      "review_note": "Site warns content under review; verify against Gazette before relying on legal text."
+    },
+    {
+      "jurisdiction": "PK",
+      "title": "National Assembly — Constitution and parliamentary documents",
+      "official_url": "https://www.na.gov.pk/en/downloads.php",
+      "permission_status": "pending_review",
+      "review_note": "Constitution download listed as amended up to 21 November 2025; verify newer amendments."
+    }
+  ]
+}
