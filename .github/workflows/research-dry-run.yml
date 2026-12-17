@@ -1,0 +1,21 @@
+name: SS JUSTICE safe research dry-run
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * *'
+permissions:
+  contents: read
+jobs:
+  safe-research-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Run without downloading legal documents
+        env:
+          ENABLE_FETCH: 'false'
+        run: python agent.py
