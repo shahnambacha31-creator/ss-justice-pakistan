@@ -1,4 +1,4 @@
-name: SS JUSTICE safe research dry-run
+name: SS JUSTICE official constitution download
 on:
   workflow_dispatch:
   schedule:
@@ -6,16 +6,22 @@ on:
 permissions:
   contents: read
 jobs:
-  safe-research-check:
+  fetch-official-constitution:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Download one official National Assembly constitution PDF
+        run: |
+          mkdir -p downloads
+          curl --fail --location --retry 2 --max-time 90 --user-agent 'SS-JUSTICE-Research/0.1 (official-public-document-check)' \
+            'https://www.na.gov.pk/uploads/documents/6a44eabc1cda1_588.pdf' \
+            --output downloads/pakistan_constitution_na_2025.pdf
+          test "$(head -c 4 downloads/pakistan_constitution_na_2025.pdf)" = '%PDF'
+          sha256sum downloads/pakistan_constitution_na_2025.pdf > downloads/SHA256SUMS.txt
+          printf '%s\n' 'Source: https://www.na.gov.pk/en/downloads.php' 'Listed edition: amended up to 21 November 2025' 'Status: downloaded for verification; not certified current law' > downloads/PROVENANCE.txt
+      - uses: actions/upload-artifact@v4
         with:
-          python-version: '3.11'
-      - run: pip install -r requirements.txt
-      - name: Run without downloading legal documents
-        env:
-          ENABLE_FETCH: 'false'
-        run: python agent.py
+          name: official-pakistan-constitution-review
+          path: downloads/
+          retention-days: 7
