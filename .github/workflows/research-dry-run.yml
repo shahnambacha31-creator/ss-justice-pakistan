@@ -14,9 +14,21 @@ jobs:
       - name: Download one official National Assembly constitution PDF
         run: |
           mkdir -p downloads
-          curl --fail --location --retry 2 --max-time 90 --user-agent 'SS-JUSTICE-Research/0.1 (official-public-document-check)' \
-            'https://www.na.gov.pk/uploads/documents/6a44eabc1cda1_588.pdf' \
-            --output downloads/pakistan_constitution_na_2025.pdf
+          # Try both official National Assembly hostnames; keep TLS verification enabled.
+          downloaded=false
+          for host in na.gov.pk www.na.gov.pk; do
+            if curl --fail --location --retry 2 --max-time 90 --proto '=https' --tlsv1.2 --user-agent 'SS-JUSTICE-Research/0.1 (official-public-document-check)' \
+              "https://${host}/uploads/documents/6a44eabc1cda1_588.pdf" \
+              --output downloads/pakistan_constitution_na_2025.pdf; then
+              downloaded=true
+              printf 'Downloaded from: https://%s/uploads/documents/6a44eabc1cda1_588.pdf\n' "$host" > downloads/PROVENANCE.txt
+              break
+            fi
+          done
+          if [ "$downloaded" != true ]; then
+            echo "::error::Both official National Assembly HTTPS endpoints failed; TLS verification was not bypassed."
+            exit 1
+          fi
           test "$(head -c 4 downloads/pakistan_constitution_na_2025.pdf)" = '%PDF'
           sha256sum downloads/pakistan_constitution_na_2025.pdf > downloads/SHA256SUMS.txt
           printf '%s\n' 'Source: https://www.na.gov.pk/en/downloads.php' 'Listed edition: amended up to 21 November 2025' 'Status: downloaded for verification; not certified current law' > downloads/PROVENANCE.txt
