@@ -94,7 +94,8 @@ def articles_from_pdf(pdf):
             first, last, body_lines = rows[number]
             body = _flat(body_lines)
             # Publisher markers stay in the extraction; the official page controls the wording.
-            status = "omitted / repealed" if re.search(r"^\s*[\d.[]*\s*(?:Omitted|Repealed)\b", body, re.I) else "text"
+            status = ("omitted" if re.match(r"^\[Omitted\b", title, re.I) else
+                      "repealed" if re.match(r"^\[Repealed\b", title, re.I) else "text")
             yield number, title, body, first, last, status
 
 
@@ -185,7 +186,10 @@ def smoke_test(db):
         expect(body.casefold() in found[0]["excerpt"].casefold(), f"body: {number}")
         if page is not None:
             expect(found[0]["source"] == f"{SOURCE}#page={page}", f"source: {number}")
-    expect(search(db, "270C")[0]["status"] == "omitted (contents entry)", "omitted article")
+    expect(search(db, "270C")[0]["status"] == "omitted (contents entry)", "contents-only omission")
+    expect(search(db, "184")[0]["status"] == "omitted", "omitted article")
+    expect(search(db, "212B")[0]["status"] == "repealed", "repealed article")
+    expect(search(db, "264")[0]["status"] == "text", "operative repeal provision")
     for phrase, number in (("fair trial", "10A"), ("right to education", "25A"),
                            ("freedom of speech", "19")):
         expect(search(db, phrase)[0]["number"] == number, f"keyword ranking: {phrase}")
@@ -213,6 +217,9 @@ def static_export(db):
                 raise ValueError("Malformed contents-only citation for 270C")
         elif not (27 <= first <= last <= 207) or not body.strip():
             raise ValueError(f"Missing article body or invalid physical PDF pages for {number}")
+        if ((status in {"omitted", "omitted (contents entry)"}) != bool(re.match(r"^\[Omitted\b", title, re.I))
+                or (status == "repealed") != bool(re.match(r"^\[Repealed\b", title, re.I))):
+            raise ValueError(f"Historical article status mismatch for {number}")
         output.append({"id": number, "title": title, "text": body, "pdf_page_start": first,
                        "pdf_page_end": last, "citation_url": f"{SOURCE}#page={first}", "status": status})
     if len(output) != 329 or len({row["citation_url"] for row in output}) < 140:
@@ -251,10 +258,11 @@ def serve(path, port):
                     pages = str(row["first_pdf_page"])
                     if row["last_pdf_page"] != row["first_pdf_page"]:
                         pages += f'–{row["last_pdf_page"]}'
-                    excerpt = esc(row["excerpt"]) or esc(row["status"])
+                    excerpt = esc(row["excerpt"])
+                    label = "" if row["status"] == "text" else f'<p><strong>Edition status: {esc(row["status"])}</strong></p>'
                     cards.append(
                         f'<article><h2>Article {esc(row["number"])} · {esc(row["title"])}</h2>'
-                        f'<p>{excerpt}</p><a href="{esc(row["source"])}">Official PDF · pages {pages}</a></article>'
+                        f'{label}<p>{excerpt}</p><a href="{esc(row["source"])}">Official PDF · pages {pages}</a></article>'
                     )
                 body = "".join(cards) or ("<p>No matches found.</p>" if query else "")
                 status = 200
