@@ -42,3 +42,14 @@ python3 constitution_search.py check constitution.sqlite3
 ```
 
 Builds reject changed PDF bytes rather than silently reusing an article layout on a different edition. Search returns short machine-extracted excerpts and page links, not legal advice or a determination of current law. Footnotes, schedules, and the annex are not separately indexed. The demo is a local, read-only SQLite application, not a production PostgreSQL import or deployment.
+
+### Static frontend data
+
+The same successful Actions run provides `ss-justice-constitution-2025-json`, a private ZIP containing the compact `ss-justice-constitution-2025.json` file. To reproduce it locally, rebuild the index with the latest script and run:
+
+```sh
+python3 constitution_search.py export constitution.sqlite3 > ss-justice-constitution-2025.json.tmp &&
+  mv ss-justice-constitution-2025.json.tmp ss-justice-constitution-2025.json
+```
+
+Schema version 1 has document- and edition-level metadata plus an `articles` array. Every article has `id`, `title`, `text`, `pdf_page_start`, `pdf_page_end`, `citation_url` and `status`. Page numbers are 1-based physical PDF pages; Article `270C` has no operative text in this edition and points to its omitted entry in the contents. This file is a dated, machine-extracted research reference, not a declaration of current law.
