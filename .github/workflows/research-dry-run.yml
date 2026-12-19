@@ -1,6 +1,12 @@
 name: SS JUSTICE official constitution download
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+      - fix/official-constitution-source
+    paths:
+      - .github/workflows/research-dry-run.yml
   schedule:
     - cron: '0 2 * * *'
 permissions:
@@ -11,27 +17,38 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Download one official National Assembly constitution PDF
+      - name: Download official 2025 Constitution (through the 27th Amendment)
+        shell: bash
         run: |
           mkdir -p downloads
-          # Try both official National Assembly hostnames; keep TLS verification enabled.
-          downloaded=false
-          for host in na.gov.pk www.na.gov.pk; do
-            if curl --fail --location --retry 2 --max-time 90 --proto '=https' --tlsv1.2 --user-agent 'SS-JUSTICE-Research/0.1 (official-public-document-check)' \
-              "https://${host}/uploads/documents/6a44eabc1cda1_588.pdf" \
-              --output downloads/pakistan_constitution_na_2025.pdf; then
-              downloaded=true
-              printf 'Downloaded from: https://%s/uploads/documents/6a44eabc1cda1_588.pdf\n' "$host" > downloads/PROVENANCE.txt
+          pdf=pakistan_constitution_27th_amendment_2025.pdf
+          for url in \
+            'https://www.pakp.gov.pk/wp-content/uploads/2024/07/CoP27thA.pdf' \
+            'https://na.gov.pk/uploads/documents/6926e060076ed_467.pdf' \
+            'https://www.na.gov.pk/uploads/documents/6926e060076ed_467.pdf'; do
+            rm -f "$RUNNER_TEMP/constitution.pdf"
+            # Require HTTPS and the exact allowlisted URL: no redirects or TLS bypass.
+            if status=$(curl --fail --silent --show-error --proto '=https' --tlsv1.2 \
+              --connect-timeout 12 --max-time 45 --max-filesize 30000000 \
+              --user-agent 'SS-JUSTICE-Research/0.1 (official-public-document-check)' \
+              --write-out '%{http_code}' --output "$RUNNER_TEMP/constitution.pdf" "$url") &&
+              [ "$status" = 200 ] &&
+              [ "$(head -c 5 "$RUNNER_TEMP/constitution.pdf")" = '%PDF-' ]; then
+              mv "$RUNNER_TEMP/constitution.pdf" "downloads/$pdf"
+              printf '%s\n' \
+                "Source URL: $url" \
+                'Publisher: Pakistan Ministry of Law and Justice' \
+                'Edition: Fourteenth edition, 21 November 2025, through the Twenty-Seventh Amendment' \
+                'Status: official published edition for research review; not certified current law' \
+                > downloads/PROVENANCE.txt
               break
             fi
           done
-          if [ "$downloaded" != true ]; then
-            echo "::error::Both official National Assembly HTTPS endpoints failed; TLS verification was not bypassed."
+          if [ ! -s "downloads/$pdf" ]; then
+            echo '::error::No allowlisted official source returned a valid PDF over verified HTTPS.'
             exit 1
           fi
-          test "$(head -c 4 downloads/pakistan_constitution_na_2025.pdf)" = '%PDF'
-          sha256sum downloads/pakistan_constitution_na_2025.pdf > downloads/SHA256SUMS.txt
-          printf '%s\n' 'Source: https://www.na.gov.pk/en/downloads.php' 'Listed edition: amended up to 21 November 2025' 'Status: downloaded for verification; not certified current law' > downloads/PROVENANCE.txt
+          (cd downloads && sha256sum "$pdf" > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: official-pakistan-constitution-review
