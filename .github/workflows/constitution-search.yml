@@ -1,0 +1,54 @@
+name: SS JUSTICE Constitution search check
+on:
+  push:
+    branches: [main, feature/constitution-search]
+    paths:
+      - constitution_search.py
+      - .github/workflows/constitution-search.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Python and Poppler
+        run: |
+          python3 -c 'import sqlite3; sqlite3.connect(":memory:").execute("CREATE VIRTUAL TABLE f USING fts5(x)")'
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y poppler-utils
+          fi
+      - name: Download the reviewed edition over verified HTTPS
+        shell: bash
+        run: |
+          mkdir -p build
+          url='https://www.pakp.gov.pk/wp-content/uploads/2024/07/CoP27thA.pdf'
+          status=$(curl --disable --fail --silent --show-error --proto '=https' --tlsv1.2 \
+            --connect-timeout 15 --max-time 60 --max-filesize 30000000 \
+            --user-agent 'SS-JUSTICE-Research/0.1 (official-public-document-check)' \
+            --write-out '%{http_code}' --output "$RUNNER_TEMP/constitution.pdf" "$url")
+          test "$status" = 200
+      - name: Build and test article and keyword search
+        run: |
+          python3 constitution_search.py build "$RUNNER_TEMP/constitution.pdf" build/constitution.sqlite3
+          python3 constitution_search.py check build/constitution.sqlite3
+          python3 constitution_search.py search build/constitution.sqlite3 'Article 10A' \
+            | python3 -c 'import json,sys; r=json.load(sys.stdin)["results"]; assert len(r)==1 and r[0]["number"]=="10A" and r[0]["source"].endswith("#page=32")'
+      - name: Test local browser search
+        shell: bash
+        run: |
+          python3 constitution_search.py serve build/constitution.sqlite3 --port 8765 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 6 --retry-delay 1 --max-time 10 \
+            --get --data-urlencode 'q=fair trial' 'http://127.0.0.1:8765/' > "$RUNNER_TEMP/search.html"
+          grep -q 'Article 10A' "$RUNNER_TEMP/search.html"
+          grep -q 'CoP27thA.pdf#page=32' "$RUNNER_TEMP/search.html"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ss-justice-constitution-search-index
+          path: build/constitution.sqlite3
+          if-no-files-found: error
+          retention-days: 7
