@@ -14,6 +14,9 @@ from urllib.parse import parse_qs, urlsplit
 
 SOURCE = "https://www.pakp.gov.pk/wp-content/uploads/2024/07/CoP27thA.pdf"
 EDITION = "21 November 2025, through the Twenty-Seventh Amendment"
+PUBLISHER = "Pakistan Ministry of Law and Justice"
+PDF_HOST = "Provincial Assembly of Khyber Pakhtunkhwa"
+DOCUMENT = "The Constitution of the Islamic Republic of Pakistan"
 DIGEST = "1a6740ea1af759b4baa5ddf50ef9a242475876eaa5e996f765dff8f0ecd170f1"
 NOTICE = "Research only. This is a dated edition, not a check of current law or legal advice. Verify text in the official PDF."
 CONTENTS = re.compile(r"^\s*(\d{1,3}[A-Z]*)\.\s+(\S.*?)\s*$")
@@ -98,6 +101,7 @@ def articles_from_pdf(pdf):
 def init_db(db, rows):
     with db:
         db.executescript("""
+            CREATE TABLE publication (source TEXT NOT NULL, edition TEXT NOT NULL, pdf_sha256 TEXT NOT NULL);
             CREATE TABLE article (
                 id INTEGER PRIMARY KEY, number TEXT NOT NULL UNIQUE,
                 title TEXT NOT NULL, body TEXT NOT NULL,
@@ -107,10 +111,11 @@ def init_db(db, rows):
                 title, body, content='article', content_rowid='id', tokenize='porter unicode61'
             );
         """)
+        db.execute("INSERT INTO publication VALUES (?, ?, ?)", (SOURCE, EDITION, DIGEST))
         db.executemany("""INSERT INTO article(number,title,body,first_page,last_page,status)
                           VALUES (?,?,?,?,?,?)""", rows)
         db.execute("INSERT INTO article_fts(article_fts) VALUES ('rebuild')")
-        db.execute("PRAGMA user_version=1")
+        db.execute("PRAGMA user_version=2")
 
 
 def build(pdf, output):
@@ -188,6 +193,40 @@ def smoke_test(db):
     expect(not search(db, "Article 999"), "missing exact article")
 
 
+def static_export(db):
+    """Validate the known edition before exporting a standalone UTF-8 JSON document."""
+    smoke_test(db)
+    if db.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+        raise ValueError("Search index failed SQLite integrity check")
+    if db.execute("SELECT source,edition,pdf_sha256 FROM publication").fetchall() != [(SOURCE, EDITION, DIGEST)]:
+        raise ValueError("Search index lacks the reviewed edition's publication metadata")
+    output = []
+    seen = set()
+    for number, title, body, first, last, status in db.execute(
+            "SELECT number,title,body,first_page,last_page,status FROM article ORDER BY id"):
+        if (not re.fullmatch(r"[1-9]\d{0,2}[A-Z]{0,3}", number) or number in seen
+                or not title.strip() or "\ufffd" in title + body):
+            raise ValueError(f"Malformed article metadata or extraction for {number}")
+        seen.add(number)
+        if number == "270C":
+            if body or status != "omitted (contents entry)" or not (7 <= first == last <= 21):
+                raise ValueError("Malformed contents-only citation for 270C")
+        elif not (27 <= first <= last <= 207) or not body.strip():
+            raise ValueError(f"Missing article body or invalid physical PDF pages for {number}")
+        output.append({"id": number, "title": title, "text": body, "pdf_page_start": first,
+                       "pdf_page_end": last, "citation_url": f"{SOURCE}#page={first}", "status": status})
+    if len(output) != 329 or len({row["citation_url"] for row in output}) < 140:
+        raise ValueError("Unexpected citation coverage in export")
+    return {
+        "schema_version": 1, "jurisdiction": "PK", "language": "en",
+        "document_title": DOCUMENT, "edition": EDITION, "edition_date": "2025-11-21",
+        "amendment_through": 27, "notice": NOTICE,
+        "source": {"url": SOURCE, "sha256": DIGEST, "publisher": PUBLISHER, "host": PDF_HOST,
+                   "pdf_page_count": 252, "page_basis": "1-based physical PDF page"},
+        "articles": output,
+    }
+
+
 def connect_readonly(path):
     return sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
 
@@ -262,6 +301,8 @@ def main():
     query.add_argument("--limit", type=int, default=10)
     check = commands.add_parser("check")
     check.add_argument("db", type=Path)
+    export = commands.add_parser("export")
+    export.add_argument("db", type=Path)
     browser = commands.add_parser("serve")
     browser.add_argument("db", type=Path)
     browser.add_argument("--port", type=int, default=8765)
@@ -276,6 +317,10 @@ def main():
                 if args.command == "check":
                     smoke_test(db)
                     print("Constitution search checks passed.")
+                elif args.command == "export":
+                    import sys
+                    payload = json.dumps(static_export(db), ensure_ascii=False, separators=(",", ":"))
+                    sys.stdout.buffer.write(payload.encode("utf-8") + b"\n")
                 else:
                     print(json.dumps({"notice": NOTICE, "results": search(db, args.query, args.limit)},
                                      ensure_ascii=False, indent=2))
