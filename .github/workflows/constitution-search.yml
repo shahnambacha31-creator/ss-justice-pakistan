@@ -36,6 +36,31 @@ jobs:
           python3 constitution_search.py check build/constitution.sqlite3
           python3 constitution_search.py search build/constitution.sqlite3 'Article 10A' \
             | python3 -c 'import json,sys; r=json.load(sys.stdin)["results"]; assert len(r)==1 and r[0]["number"]=="10A" and r[0]["source"].endswith("#page=32")'
+      - name: Export and independently verify all static citations
+        run: |
+          python3 constitution_search.py export build/constitution.sqlite3 > build/ss-justice-constitution-2025.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          file = Path("build/ss-justice-constitution-2025.json")
+          doc = json.loads(file.read_bytes())
+          rows = {row["id"]: row for row in doc["articles"]}
+          assert doc["schema_version"] == 1 and doc["edition_date"] == "2025-11-21"
+          assert len(doc["articles"]) == len(rows) == 329
+          for row in rows.values():
+              first, last = row["pdf_page_start"], row["pdf_page_end"]
+              assert 1 <= first <= last <= doc["source"]["pdf_page_count"]
+              assert row["citation_url"] == f'{doc["source"]["url"]}#page={first}'
+              if row["id"] != "270C":
+                  assert row["title"] and row["text"]
+          for article, pages in (("1", (27, 27)), ("10A", (32, 32)), ("25A", (37, 37)),
+                                 ("175A", (113, 119)), ("270C", (20, 20)), ("280", (207, 207))):
+              row = rows[article]
+              assert (row["pdf_page_start"], row["pdf_page_end"]) == pages
+          assert rows["270C"]["text"] == "" and rows["270C"]["status"] == "omitted (contents entry)"
+          print(f"Verified {len(rows)} static citations and seven-page span for Article 175A")
+          PY
       - name: Test local browser search
         shell: bash
         run: |
@@ -50,5 +75,12 @@ jobs:
         with:
           name: ss-justice-constitution-search-index
           path: build/constitution.sqlite3
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ss-justice-constitution-2025-json
+          path: build/ss-justice-constitution-2025.json
           if-no-files-found: error
           retention-days: 7
