@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SS JUSTICE | Pakistan MVP Preview</title>
+<style>
+:root{font-family:system-ui,Arial,sans-serif;color:#e9efff;background:#0a1428}*{box-sizing:border-box}body{margin:0}header{padding:24px max(20px,calc((100vw - 1100px)/2));border-bottom:1px solid #33425e;background:#0e1d38}h1{margin:0;font-size:1.8rem;letter-spacing:.04em}header p{color:#b6c6e0;margin:8px 0 0}.wrap{max-width:1100px;margin:auto;padding:26px 20px}.notice{border:1px solid #c69e50;background:#30271b;padding:14px;border-radius:10px;color:#ffe1a0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:22px 0}.card{background:#142540;border:1px solid #304360;border-radius:14px;padding:20px}.card h2{font-size:1.1rem;margin:0 0 10px}.card p{color:#c0cee3;line-height:1.5}.pill{display:inline-block;padding:5px 9px;border-radius:99px;background:#33425e;font-size:.78rem}label{display:block;margin:12px 0 5px}input,select,textarea{width:100%;padding:12px;background:#0b1830;border:1px solid #51617b;color:white;border-radius:8px;font:inherit}textarea{min-height:110px}button{background:#d4ad5c;color:#101c30;border:0;border-radius:8px;padding:12px 20px;font-weight:700;cursor:pointer;margin-top:12px}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #e9c47c}footer{padding:24px;color:#aebbd0;text-align:center}small{color:#bac8df}#status{margin-top:12px;color:#ffe1a0}
+</style></head><body>
+<header><h1>SS JUSTICE</h1><p>Justice Accessible to Everyone · Pakistan MVP Preview</p></header>
+<main class="wrap">
+<div class="notice"><strong>Development preview only.</strong> This is not a live legal service. No login, case submission, document upload, legal analysis, or storage is connected. Do not enter personal or confidential case information.</div>
+<div class="grid">
+<section class="card"><h2>Pakistan Law Library</h2><span class="pill">Planned</span><p>Verified federal and provincial legislation, amendments, effective dates and official citations.</p></section>
+<section class="card"><h2>Case Assessment</h2><span class="pill">Planned</span><p>Neutral applicant/respondent issue analysis with verified sources and uncertainty labels.</p></section>
+<section class="card"><h2>Admin Dashboard</h2><span class="pill">UI prototype</span><p>Future access-controlled case queue, source review and audit activity.</p></section>
+<section class="card"><h2>Voice & Languages</h2><span class="pill">Planned</span><p>Urdu, English and additional regional languages with accessible case intake.</p></section>
+</div>
+<section class="card"><h2>Case intake form — interface demonstration</h2><p><small>All fields are illustrative. Nothing is sent or saved. Please use fictional information only.</small></p>
+<form id="caseForm"><label for="role">Your role</label><select id="role"><option>Applicant</option><option>Respondent</option></select>
+<label for="title">Fictional case title</label><input id="title" maxlength="120" placeholder="Example: Sample contract dispute">
+<label for="summary">Fictional case summary</label><textarea id="summary" maxlength="1500" placeholder="Use made-up details only"></textarea>
+<button type="submit">Check prototype</button><div id="status" role="status" aria-live="polite"></div></form></section>
+</main><footer>SS JUSTICE provides preliminary legal information only, not legal advice, a judicial decision, or a substitute for a qualified Pakistani lawyer.</footer>
+<script>document.getElementById('caseForm').addEventListener('submit',function(e){e.preventDefault();document.getElementById('status').textContent='Prototype only: no information was submitted or saved. Backend and privacy controls are not connected.';});</script>
+</body></html>
